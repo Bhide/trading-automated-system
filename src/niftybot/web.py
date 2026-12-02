@@ -16,6 +16,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from kiteconnect import KiteConnect
+from niftybot_stage5.collection_status import stage5_collection_status
 
 
 # =========================================================
@@ -30,7 +31,9 @@ API_KEY = os.getenv("KITE_API_KEY", "").strip()
 API_SECRET = os.getenv("KITE_API_SECRET", "").strip()
 
 TOKEN_FILE = BASE_DIR / ".secrets" / "access_token.json"
-DB_FILE = BASE_DIR / "data" / "nifty_bot.sqlite3"
+DB_FILE = Path(
+    os.getenv("NIFTYBOT_MARKET_DB_FILE", BASE_DIR / "data" / "nifty_bot.sqlite3")
+).expanduser()
 COLLECTOR_FILE = BASE_DIR / "scripts" / "market_data_collector.py"
 LOG_FILE = BASE_DIR / "logs" / "collector.log"
 SNAPSHOT_RUNNER_FILE = BASE_DIR / "scripts" / "option_chain_snapshot_runner.py"
@@ -60,13 +63,23 @@ def token_exists() -> bool:
 # COLLECTOR STATUS
 # =========================================================
 
-def collector_status() -> str:
+def external_collection_active() -> bool:
+    collection = stage5_collection_status(
+        BASE_DIR / "data", os.getenv("NIFTYBOT_STAGE5_SNAPSHOT_FILE")
+    )
+    return collection.get("state") in {"RECORDING", "FEED DISCONNECTED"}
+
+
+def collector_status(collection: dict | None = None) -> str:
     global process
 
-    if process is None:
-        return "STOPPED"
-
-    if process.poll() is None:
+    if process is not None and process.poll() is None:
+        return "RUNNING"
+    if collection is None:
+        collection = stage5_collection_status(
+            BASE_DIR / "data", os.getenv("NIFTYBOT_STAGE5_SNAPSHOT_FILE")
+        )
+    if collection.get("state") in {"RECORDING", "FEED DISCONNECTED"}:
         return "RUNNING"
 
     return "STOPPED"
@@ -340,11 +353,16 @@ def dashboard():
 @app.get("/api/status")
 def status():
 
+    collection = stage5_collection_status(
+        BASE_DIR / "data",
+        os.getenv("NIFTYBOT_STAGE5_SNAPSHOT_FILE"),
+    )
     return {
         "mode": "PAPER ONLY",
-        "collector": collector_status(),
+        "collector": collector_status(collection),
         "snapshot_runner": snapshot_runner_status_info(),
         "snapshot_logs": read_snapshot_logs(),
+        "stage5_collection": collection,
         "kite_token": token_exists(),
         "database": database_status(),
         "logs": read_logs(),
@@ -483,10 +501,18 @@ def start_collector():
 
     with process_lock:
 
-        if process is not None and process.poll() is None:
+        if ((process is not None and process.poll() is None)
+                or external_collection_active()):
             return {
                 "success": False,
-                "message": "Collector is already running.",
+                "message": "A collector is already running or recording Stage 5 snapshots.",
+            }
+
+        configured_snapshot_file = os.getenv("NIFTYBOT_STAGE5_SNAPSHOT_FILE")
+        if configured_snapshot_file and Path(configured_snapshot_file).expanduser().exists():
+            return {
+                "success": False,
+                "message": "Choose a new Stage 5 snapshot output path before starting collection.",
             }
 
         if not token_exists():
@@ -561,6 +587,14 @@ def stop_collector():
     with process_lock:
 
         if process is None or process.poll() is not None:
+            if external_collection_active():
+                return {
+                    "success": False,
+                    "message": (
+                        "Collector was started outside this dashboard. "
+                        "It is scheduled to stop at market close."
+                    ),
+                }
             return {
                 "success": False,
                 "message": "Collector is not running.",
@@ -985,6 +1019,13 @@ Local market-data and paper-trading control panel
 
 </div>
 
+<div class="card" style="margin-top:15px">
+    <h2>Stage 5 snapshot collection</h2>
+    <div class="value" id="stage5State">Loading...</div>
+    <p class="small" id="stage5File"></p>
+    <p class="small" id="stage5Details"></p>
+</div>
+
 
 <!-- COLLECTOR CONTROLS -->
 
@@ -1114,6 +1155,18 @@ async function refresh() {
                 runner.pid
                     ? `${runner.message} PID: ${runner.pid}`
                     : (runner.message || 'Status unavailable');
+
+        const collection = d.stage5_collection || {};
+        document.getElementById('stage5State').textContent =
+            collection.state || 'UNKNOWN';
+        document.getElementById('stage5File').textContent =
+            collection.file
+                ? `${collection.file} · ${Number(collection.size_bytes || 0).toLocaleString()} bytes`
+                : 'No Stage 5 JSONL file found.';
+        document.getElementById('stage5Details').textContent =
+            collection.latest_snapshot_as_of
+                ? `Snapshot: ${collection.latest_snapshot_as_of} · Feed: ${collection.feed_connected ? 'connected' : 'disconnected'} · Option quotes: ${collection.option_quote_count ?? 'unknown'} · Updated: ${collection.updated_at}`
+                : '';
 
         document.getElementById('auth').textContent =
             d.kite_token

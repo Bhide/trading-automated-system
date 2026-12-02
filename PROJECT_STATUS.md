@@ -22,9 +22,9 @@ Last updated: 2 December 2026
 | 2 | Read-only NIFTY spot/future/options collector, WebSocket ticks, candles and market-data SQLite | Implemented; verified in a short authorized read-only feed smoke |
 | 3 | Rule-based signal and risk engine | Implemented; evaluated live snapshots during the smoke, with no actionable entry in that interval |
 | 4 | Paper fills, exits, costs/slippage, persistent daily risk state, trade journal | Implemented and covered by unit/integration tests |
-| 4.5 | Collector adapter, explicit feed health, worker lifecycle and PaperRuntime integration | Complete; 166 tests pass and a 30-second authorized feed/runtime smoke completed |
-| 5 | Historical backtest and out-of-sample evaluation | Foundation implemented; awaiting a qualifying timestamped historical snapshot dataset; no performance result yet |
-| 6 | Telegram alerts and dashboard | Not started |
+| 4.5 | Collector adapter, explicit feed health, worker lifecycle and PaperRuntime integration | Complete; latest full suite has 186 passing tests and a 30-second authorized feed/runtime smoke completed |
+| 5 | Historical backtest and out-of-sample evaluation | Backtester, opt-in forward snapshot recorder and market-close shutdown trigger implemented; awaiting a qualifying timestamped dataset; no performance result yet |
+| 6 | Telegram alerts and dashboard | Read-only Stage 5 collection card and external-recorder detection added; Telegram alerts and broader dashboard work remain |
 | 7 | Separate live-execution/regulatory review only after adequate paper evidence | Not started; live execution is not implemented or enabled |
 
 ## Risk limits — fixed starting baseline
@@ -57,7 +57,8 @@ Last updated: 2 December 2026
 
 ## Latest verification
 
-- Full suite: `python -m pytest -q` — **166 passed**.
+- Latest full suite: `.venv/bin/python -m pytest -q` — **186 passed**.
+- Stage 5 forward snapshot collection is running with isolated market-data and paper databases under `data/stage5_collection_20261202/`. The initial run wrote 1,028 rows to `snapshots_retry1.jsonl`; the restarted run writes `snapshots_market_close.jsonl` and confirmed its automatic 15:45 IST stop trigger at startup.
 - Authorized read-only Kite smoke: 30 seconds; 1,305 market ticks, one successful subscription setup, and 29 paper-runtime audit events.
 - During that interval, Stage 3/runtime blocked entries because estimated one-lot premium debit was about ₹12.9k–₹13.1k against ₹10,000 paper capital. No simulated position was opened.
 - Both smoke databases were temporary and removed after shutdown. The collector and real project databases were not used outside those temporary paths.
@@ -65,7 +66,7 @@ Last updated: 2 December 2026
 
 ## Next stage
 
-Stage 5 is underway: provide or assemble a versioned historical snapshot dataset with contemporaneous two-sided option quotes and point-in-time indicators, then run a strict date-based out-of-sample split. Keep it offline; do not read existing project databases or use the live collector as a test harness.
+Stage 5 is underway: continue collecting versioned forward snapshots over multiple sessions, then consolidate and quality-check the data before a strict date-based out-of-sample split. Today's run is configured to stop at 15:45 IST. Do not use production databases for collection or backtesting.
 
 ## Known limitations
 

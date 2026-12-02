@@ -130,6 +130,7 @@ def test_worker_runs_subscription_hook_before_snapshot_runtime_cycle():
 
     cycle_done = threading.Event()
     order = []
+    snapshot_recorded = threading.Event()
 
     class RecordingRuntime:
         def process_snapshot(self, snapshot, *, feed_connected):
@@ -141,8 +142,10 @@ def test_worker_runs_subscription_hook_before_snapshot_runtime_cycle():
         RecordingRuntime(), lambda: order.append("snapshot") or object(),
         FeedHealth(), poll_interval=1,
         before_cycle=lambda: order.append("refresh"),
+        on_snapshot=lambda snapshot, connected: (order.append(("record", connected)), snapshot_recorded.set()),
     )
     worker.start()
     assert cycle_done.wait(1)
+    assert snapshot_recorded.wait(1)
     assert worker.stop(timeout=1)
-    assert order == ["refresh", "snapshot", "runtime"]
+    assert order == ["refresh", "snapshot", "runtime", ("record", False)]

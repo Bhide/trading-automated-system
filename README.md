@@ -75,12 +75,13 @@ You can defer creating Kite credentials until Stage 2.
 
 | Stage | Deliverable | Status |
 |---|---|---|
-| 1 | Architecture, dependencies, configuration, secrets handling, SQLite, risk primitives, setup/tests | Foundation delivered |
-| 2 | Kite live scanner, instruments, WebSocket, candles, option-chain snapshots | Next |
-| 3 | Rule-based CE/PE signal engine and filters | Pending |
-| 4 | Paper fills, positions, exits, costs and daily risk locks | Pending |
-| 5 | Historical backtest, slippage/cost model, walk-forward and out-of-sample tests | Pending |
-| 6 | Telegram alerts and local dashboard | Pending |
+| 1 | Architecture, dependencies, configuration, secrets handling, SQLite, risk primitives, setup/tests | Complete |
+| 2 | Read-only Kite NIFTY collector, WebSocket, candles and option-chain snapshots | Implemented |
+| 3 | Rule-based CE/PE signal engine and risk filters | Implemented |
+| 4 | Paper fills, positions, exits, costs and daily risk locks | Implemented |
+| 4.5 | Collector adapter, feed health, worker lifecycle and PaperRuntime integration | Complete |
+| 5 | Offline paper-runtime backtester and date-based out-of-sample split | Framework implemented; forward snapshot collection underway |
+| 6 | Telegram alerts and local dashboard | Stage 5 collection status panel implemented; Telegram pending |
 | 7 | Reassess current Zerodha/SEBI/exchange requirements; live readiness design only after evidence | Not authorised |
 
 ## Safety boundary
@@ -94,6 +95,6 @@ You can defer creating Kite credentials until Stage 2.
 
 ## Current exclusions / known limitations
 
-No live scanner, signals, option-chain calculations, IV/Greeks, news ingestion, Telegram,
-dashboard, fill simulator or backtester is included yet. These are deliberately staged.
-The risk helper is a pre-trade validation primitive, not a complete trading engine.
+No historical performance or out-of-sample result exists yet. Telegram alerts and live
+execution are not implemented. The Stage 5 collector remains read-only and sends all
+simulated trades through the paper runtime and engine.

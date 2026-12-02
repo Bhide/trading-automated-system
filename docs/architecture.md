@@ -10,8 +10,9 @@ Kite manual login (daily) -> local access token -> REST bootstrap/instrument mas
  -> PAPER execution only -> SQLite audit + Telegram + dashboard
 ```
 
-Only configuration, SQLite, freshness/risk primitives and a paper-only entry point exist in
-Stage 1. Components after the feed are introduced in later stages.
+The repository now includes the read-only feed, Stage 3 evaluator, Stage 4 paper engine,
+Stage 4.5 runtime integration, an offline Stage 5 backtester, and a local dashboard status
+view. See `PROJECT_STATUS.md` for current implementation progress and limitations.
 
 ## Data-source mapping
 

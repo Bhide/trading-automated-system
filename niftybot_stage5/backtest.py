@@ -11,9 +11,9 @@ from dataclasses import asdict, dataclass, fields
 from datetime import date, datetime, timedelta
 import json
 import math
-import math
 from pathlib import Path
 import tempfile
+import threading
 from typing import Iterable, Iterator
 
 from niftybot_stage3.models import MarketSnapshot, OptionQuote
@@ -431,3 +431,35 @@ def write_jsonl(frames: Iterable[BacktestFrame], path: str | Path) -> None:
                 "snapshot": _snapshot_record(frame.snapshot),
             }
             handle.write(json.dumps(record, allow_nan=False, separators=(",", ":")) + "\n")
+
+
+class JsonlSnapshotRecorder:
+    """Append Stage 5 snapshots to a new file, refusing to overwrite any path."""
+
+    def __init__(self, path: str | Path) -> None:
+        self.path = Path(path)
+        self._handle = self.path.open("x", encoding="utf-8", newline="\n")
+        self._previous: datetime | None = None
+        self._lock = threading.Lock()
+        self._closed = False
+
+    def record(self, snapshot: MarketSnapshot, feed_connected: bool) -> None:
+        frame = BacktestFrame(snapshot=snapshot, feed_connected=feed_connected)
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("snapshot recorder is closed")
+            previous = _validate_frame(frame, self._previous)
+            record = {
+                "schema_version": SCHEMA_VERSION,
+                "feed_connected": frame.feed_connected,
+                "snapshot": _snapshot_record(snapshot),
+            }
+            self._handle.write(json.dumps(record, allow_nan=False, separators=(",", ":")) + "\n")
+            self._handle.flush()
+            self._previous = previous
+
+    def close(self) -> None:
+        with self._lock:
+            if not self._closed:
+                self._handle.close()
+                self._closed = True

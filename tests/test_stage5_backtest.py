@@ -7,6 +7,7 @@ import pytest
 from niftybot_stage3.models import MarketSnapshot, OptionQuote
 from niftybot_stage5.backtest import (
     BacktestFrame,
+    JsonlSnapshotRecorder,
     load_jsonl,
     run_backtest,
     run_out_of_sample,
@@ -162,6 +163,32 @@ def test_jsonl_round_trip_preserves_missing_fields_and_unknown_news(tmp_path):
     assert loaded == frames
     assert loaded[0].snapshot.news_risk == "unknown"
     assert loaded[0].snapshot.option_quotes[0].oi_change is None
+
+
+def test_snapshot_recorder_writes_incrementally_and_refuses_overwrite(tmp_path):
+    path = tmp_path / "session.jsonl"
+    recorder = JsonlSnapshotRecorder(path)
+    first = frame(datetime(2026, 11, 30, 10, 0, tzinfo=IST))
+    second = frame(datetime(2026, 11, 30, 10, 0, 1, tzinfo=IST), connected=False)
+    recorder.record(first.snapshot, first.feed_connected)
+    recorder.record(second.snapshot, second.feed_connected)
+    recorder.close()
+
+    restored = list(load_jsonl(path))
+    assert len(restored) == 2
+    assert restored[0].feed_connected is True
+    assert restored[1].feed_connected is False
+    assert restored[0].snapshot.option_quotes[0].bid == first.snapshot.option_quotes[0].bid
+    with pytest.raises(FileExistsError):
+        JsonlSnapshotRecorder(path)
+
+
+def test_snapshot_recorder_rejects_non_chronological_rows(tmp_path):
+    recorder = JsonlSnapshotRecorder(tmp_path / "session.jsonl")
+    recorder.record(frame(datetime(2026, 11, 30, 10, 1, tzinfo=IST)).snapshot, True)
+    with pytest.raises(ValueError, match="strictly chronological"):
+        recorder.record(frame(datetime(2026, 11, 30, 10, 0, tzinfo=IST)).snapshot, True)
+    recorder.close()
 
 
 def test_jsonl_rejects_invalid_schema_and_non_boolean_feed(tmp_path):

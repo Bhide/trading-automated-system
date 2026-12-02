@@ -66,7 +66,8 @@ class PaperRuntimeWorker:
                  max_tick_age: float = 10.0, logger: logging.Logger | None = None,
                  on_result: Callable[[RuntimeCycleResult], None] | None = None,
                  max_consecutive_errors: int = 3,
-                 before_cycle: Callable[[], None] | None = None) -> None:
+                 before_cycle: Callable[[], None] | None = None,
+                 on_snapshot: Callable[[MarketSnapshot, bool], None] | None = None) -> None:
         if poll_interval <= 0 or max_tick_age <= 0 or max_consecutive_errors <= 0:
             raise ValueError("worker intervals and error limit must be positive")
         self.runtime, self.snapshot_factory, self.feed_health = runtime, snapshot_factory, feed_health
@@ -74,6 +75,7 @@ class PaperRuntimeWorker:
         self.log = logger or logging.getLogger("niftybot.stage4.runtime_worker")
         self.on_result = on_result
         self.before_cycle = before_cycle
+        self.on_snapshot = on_snapshot
         self.max_consecutive_errors = max_consecutive_errors
         self.stop_event = threading.Event()
         self.thread: threading.Thread | None = None
@@ -104,6 +106,8 @@ class PaperRuntimeWorker:
                 snapshot = self.snapshot_factory()
                 healthy = self.feed_health.is_healthy(max_tick_age=self.max_tick_age)
                 result = self.runtime.process_snapshot(snapshot, feed_connected=healthy)
+                if self.on_snapshot:
+                    self.on_snapshot(snapshot, healthy)
                 self._errors = 0
                 if self.on_result:
                     self.on_result(result)

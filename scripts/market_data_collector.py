@@ -22,6 +22,8 @@ from niftybot_stage4.paper_engine import PaperEngine, PaperConfig
 from niftybot_stage4.paper_runtime import PaperRuntime
 from niftybot_stage4.runtime_worker import FeedHealth, PaperRuntimeWorker
 from niftybot_stage4.collector_callbacks import CollectorFeedCallbacks
+from niftybot_stage4.market_session import parse_market_close, seconds_until_market_close
+from niftybot_stage5.backtest import JsonlSnapshotRecorder
 from kiteconnect import KiteConnect, KiteTicker
 
 # =========================================================
@@ -37,6 +39,7 @@ TOKEN_FILE = BASE_DIR / ".secrets" / "access_token.json"
 MASTER_FILE = BASE_DIR / "data" / "nfo_instruments.csv"
 DB_FILE = Path(os.getenv("NIFTYBOT_MARKET_DB_FILE", BASE_DIR / "data" / "nifty_bot.sqlite3")).expanduser()
 PAPER_DB_FILE = Path(os.getenv("NIFTYBOT_PAPER_DB_FILE", BASE_DIR / "data" / "paper_trading.sqlite3")).expanduser()
+STAGE5_SNAPSHOT_FILE = os.getenv("NIFTYBOT_STAGE5_SNAPSHOT_FILE")
 PAPER_INITIAL_CAPITAL = 10_000.0
 
 SPOT_TOKEN = 256265
@@ -470,6 +473,11 @@ def log_event(event_type, details=""):
 # =========================================================
 
 def main():
+
+    snapshot_recorder = None
+    if STAGE5_SNAPSHOT_FILE:
+        snapshot_recorder = JsonlSnapshotRecorder(Path(STAGE5_SNAPSHOT_FILE).expanduser())
+        logger.info("Stage 5 snapshot recording enabled: %s", STAGE5_SNAPSHOT_FILE)
 
     initialise_database()
 
@@ -965,10 +973,27 @@ def main():
         poll_interval=1.0,
         on_result=report_runtime_result,
         before_cycle=refresh_subscriptions_before_runtime_cycle,
+        on_snapshot=snapshot_recorder.record if snapshot_recorder else None,
         logger=logger,
     )
 
     smoke_timer = None
+    market_close_timer = None
+    market_close_time = parse_market_close(os.getenv("NIFTYBOT_MARKET_CLOSE_TIME"))
+
+    def stop_at_market_close():
+        logger.info("Market close stop trigger reached; closing feed")
+        try:
+            ticker.close()
+        except Exception:
+            logger.exception("Could not close WebSocket at market close")
+
+    market_close_delay = seconds_until_market_close(
+        datetime.now(ZoneInfo("Asia/Kolkata")), market_close_time
+    )
+    market_close_timer = threading.Timer(market_close_delay, stop_at_market_close)
+    market_close_timer.daemon = True
+
     smoke_seconds_raw = os.getenv("NIFTYBOT_SMOKE_SECONDS")
     if smoke_seconds_raw:
         try:
@@ -994,11 +1019,13 @@ def main():
 
     logger.info("Starting NIFTY market-data collector")
     logger.info("Database: %s", DB_FILE)
+    logger.info("Automatic market-close stop set for %s IST", market_close_time.strftime("%H:%M"))
     logger.info("Press CTRL+C to stop")
 
     try:
         if smoke_timer is not None:
             smoke_timer.start()
+        market_close_timer.start()
         runtime_worker.start()
         ticker.connect()
 
@@ -1011,10 +1038,16 @@ def main():
         if smoke_timer is not None:
             smoke_timer.cancel()
             smoke_timer.join(timeout=1)
+        if market_close_timer is not None:
+            market_close_timer.cancel()
+            market_close_timer.join(timeout=1)
 
         feed_health.disconnected("collector shutdown")
-        if not runtime_worker.stop(timeout=10):
+        worker_stopped = runtime_worker.stop(timeout=10)
+        if not worker_stopped:
             logger.error("Paper runtime worker did not stop within 10 seconds")
+        elif snapshot_recorder is not None:
+            snapshot_recorder.close()
 
         try:
             ticker.close()

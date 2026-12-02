@@ -51,6 +51,42 @@ No existing database has been read or adapted. The repository currently has no s
 qualifying historical dataset, so only synthetic and temporary-database tests have run;
 there is no historical performance result yet.
 
+## Collecting snapshots going forward
+
+The collector has an opt-in Stage 5 recorder on the runtime worker. Set
+`NIFTYBOT_STAGE5_SNAPSHOT_FILE` to a new JSONL output path before starting the collector.
+The recorder creates the file exclusively and refuses to overwrite an existing file;
+use a distinct file for each collection run. It records the same validated Stage 3
+snapshot passed to `PaperRuntime`, plus that cycle's feed-health boolean, then flushes
+each row. Recording is disabled when the variable is unset. A clock correction that
+makes timestamps duplicate or move backward fails the worker closed rather than
+silently writing an invalid chronological dataset.
+
+Collection still requires the separately authorized collector startup and its existing
+market-data and paper database initialization. Do not use the production database paths
+for a collection run without first choosing isolated paths and authorizing that run.
+Forward-collected snapshots are suitable only from the point collection starts; they do
+not reconstruct earlier market conditions. Preserve each output unchanged and record
+its collection dates and SHA-256 before evaluating it.
+
+The local dashboard includes a read-only Stage 5 collection card. It discovers the
+newest JSONL file under `data/stage5_collection_*` (or uses
+`NIFTYBOT_STAGE5_SNAPSHOT_FILE` when configured for the dashboard process) and shows
+write freshness, feed state, latest snapshot time, option quote count, and file size.
+The card reads only the JSONL tail and does not display console logs. The dashboard's
+existing status endpoint also reads its configured market-data database, so set
+`NIFTYBOT_MARKET_DB_FILE` to the isolated collection database when viewing an active
+Stage 5 run.
+
+The collector now schedules a graceful WebSocket shutdown at **15:45 IST** by default,
+the current normal NSE equity-derivatives market close. Set
+`NIFTYBOT_MARKET_CLOSE_TIME=HH:MM` before startup to override the time for a special
+session. The timer closes the feed and then uses the normal worker/database shutdown
+path, flushing the snapshot recorder. NSE specifies 15:30 IST for expiring index
+derivatives contracts on expiry day; the default timer follows the normal session close.
+Check the [current NSE schedule](https://nsearchives.nseindia.com/web/mediaattachment/2026-11/FAQs_for_CM_and_FO_FOR_CAS_2.0_20261109152618.pdf)
+before using an override.
+
 ## Run an out-of-sample split
 
 ```bash
