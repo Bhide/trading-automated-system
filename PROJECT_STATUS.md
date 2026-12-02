@@ -22,7 +22,7 @@ Last updated: 2 December 2026
 | 2 | Read-only NIFTY spot/future/options collector, WebSocket ticks, candles and market-data SQLite | Implemented; verified in a short authorized read-only feed smoke |
 | 3 | Rule-based signal and risk engine | Implemented; evaluated live snapshots during the smoke, with no actionable entry in that interval |
 | 4 | Paper fills, exits, costs/slippage, persistent daily risk state, trade journal | Implemented and covered by unit/integration tests |
-| 4.5 | Collector adapter, explicit feed health, worker lifecycle and PaperRuntime integration | Complete; latest full suite has 190 passing tests and a 30-second authorized feed/runtime smoke completed |
+| 4.5 | Collector adapter, explicit feed health, worker lifecycle and PaperRuntime integration | Complete; latest full suite has 192 passing tests and a 30-second authorized feed/runtime smoke completed |
 | 5 | Historical backtest and out-of-sample evaluation | Backtester, recorder, market-close stop, run-file logging and quality-reporting merge CLI implemented; multi-session data collection remains; no performance result yet |
 | 6 | Telegram alerts and dashboard | Read-only Stage 5 collection card and external-recorder detection added; Telegram alerts and broader dashboard work remain |
 | 7 | Separate live-execution/regulatory review only after adequate paper evidence | Not started; live execution is not implemented or enabled |
@@ -66,7 +66,7 @@ Last updated: 2 December 2026
 
 ## Next stage
 
-Stage 5 is underway: continue collecting versioned forward snapshots over multiple sessions, then consolidate and quality-check the data before a strict date-based out-of-sample split. Today's run is configured to stop at 15:45 IST. Do not use production databases for collection or backtesting.
+Stage 5 is underway: collect versioned forward snapshots over additional sessions, then consolidate and quality-check the data before a strict date-based out-of-sample split. The 2 December run has stopped. For each later session, use fresh JSONL and isolated database paths as shown in `docs/STAGE5_BACKTEST.md`; do not reuse the production databases.
 
 ## Known limitations
 

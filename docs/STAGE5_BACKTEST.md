@@ -75,6 +75,25 @@ Forward-collected snapshots are suitable only from the point collection starts; 
 not reconstruct earlier market conditions. Preserve each output unchanged and record
 its collection dates and SHA-256 before evaluating it.
 
+For each new trading session, use a new date directory and all-new file paths. For example,
+from the project root in zsh (replace the date with the session date):
+
+```zsh
+RUN_DIR="data/stage5_collection_YYYYMMDD"
+mkdir -p "$RUN_DIR"
+export NIFTYBOT_MARKET_DB_FILE="$RUN_DIR/market_data.sqlite3"
+export NIFTYBOT_PAPER_DB_FILE="$RUN_DIR/paper_trading.sqlite3"
+export NIFTYBOT_STAGE5_SNAPSHOT_FILE="$RUN_DIR/snapshots_YYYYMMDD.jsonl"
+export NIFTYBOT_COLLECTOR_LOG_FILE="$RUN_DIR/collector_YYYYMMDD.log"
+.venv/bin/python scripts/market_data_collector.py
+```
+
+The collector stops at 15:45 IST by default. Stop it after market close if needed, then
+confirm the process has exited before merging. Keep the per-session source files and
+databases intact. The current 2 December 2026 file is one session with long feed outages;
+collect additional sessions before choosing a train/test split. A merge report should be
+reviewed for coverage and gaps before any backtest is run.
+
 The local dashboard includes a read-only Stage 5 collection card. It discovers the
 newest JSONL file under `data/stage5_collection_*` (or uses
 `NIFTYBOT_STAGE5_SNAPSHOT_FILE` when configured for the dashboard process) and shows
