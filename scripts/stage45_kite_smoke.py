@@ -79,10 +79,18 @@ def main(argv: list[str] | None = None) -> int:
                     "SELECT COUNT(*) FROM feed_events WHERE event_type='CONNECTED'"
                 ).fetchone()[0])
         runtime_events = _count_rows(paper_db, "paper_events")
+        paper_positions = _count_rows(paper_db, "paper_positions")
+        paper_entries = 0
+        if paper_db.is_file():
+            with sqlite3.connect(paper_db) as conn:
+                paper_entries = int(conn.execute(
+                    "SELECT COALESCE(SUM(entries), 0) FROM paper_daily_stats"
+                ).fetchone()[0])
         print(f"Collector process exit code: {return_code}")
         print(f"Read-only market ticks recorded: {ticks}")
         print(f"Successful WebSocket subscription events: {connected}")
         print(f"Paper runtime audit events: {runtime_events}")
+        print(f"Simulated paper entries: {paper_entries}; positions recorded: {paper_positions}")
         print("Temporary market and paper databases will be removed.")
         if timed_out.is_set():
             print("Collector exceeded startup/runtime watchdog and was stopped.")

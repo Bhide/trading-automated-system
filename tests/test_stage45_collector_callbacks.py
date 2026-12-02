@@ -8,6 +8,10 @@ class FakeTicker:
     def __init__(self):
         self.MODE_QUOTE = "quote"
         self.MODE_FULL = "full"
+        self.stop_calls = 0
+
+    def stop(self):
+        self.stop_calls += 1
 
 
 class FakeWebSocket:
@@ -29,7 +33,7 @@ class FakeWebSocket:
             raise RuntimeError(f"{mode} failed")
 
 
-def make_callbacks(*, fail_on=None):
+def make_callbacks(*, fail_on=None, stop_reactor_on_close=False):
     ticker = FakeTicker()
     health = FeedHealth()
     events, failures, ready, ticks = [], [], [], []
@@ -42,6 +46,7 @@ def make_callbacks(*, fail_on=None):
         on_subscription_ready=lambda: ready.append(True),
         on_subscription_failure=failures.append,
         log_event=lambda *event: events.append(event),
+        stop_reactor_on_close=stop_reactor_on_close,
     )
     callbacks.install(lambda ws, batch: ticks.append(batch))
     return ticker, callbacks, health, events, failures, ready, ticks, FakeWebSocket(fail_on)
@@ -92,3 +97,10 @@ def test_disconnect_reconnect_error_and_exhaustion_all_fail_closed():
         "CONNECTED", "RECONNECT", "CONNECTED", "ERROR", "CONNECTED",
         "CLOSED", "CONNECTED", "NO_RECONNECT",
     ]
+
+
+def test_bounded_smoke_stops_reactor_from_close_callback():
+    ticker, _, health, _, _, _, _, ws = make_callbacks(stop_reactor_on_close=True)
+    ticker.on_close(ws, 1000, "bounded smoke stopped")
+    assert not health.snapshot().connected
+    assert ticker.stop_calls == 1

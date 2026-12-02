@@ -20,6 +20,7 @@ class CollectorFeedCallbacks:
                  on_subscription_ready: Callable[[], None],
                  on_subscription_failure: Callable[[str], None],
                  log_event: Callable[[str, object], None],
+                 stop_reactor_on_close: bool = False,
                  logger: logging.Logger | None = None) -> None:
         self.ticker = ticker
         self.spot_token = spot_token
@@ -29,6 +30,7 @@ class CollectorFeedCallbacks:
         self.on_subscription_ready = on_subscription_ready
         self.on_subscription_failure = on_subscription_failure
         self.log_event = log_event
+        self.stop_reactor_on_close = stop_reactor_on_close
         self.log = logger or logging.getLogger("niftybot.stage4.collector_callbacks")
 
     def install(self, on_ticks: Callable) -> None:
@@ -66,6 +68,10 @@ class CollectorFeedCallbacks:
         self.log.warning("WebSocket closed: %s %s", code, reason)
         self.feed_health.disconnected(f"websocket closed {code}: {reason}")
         self.log_event("CLOSED", f"{code}: {reason}")
+        if self.stop_reactor_on_close:
+            # KiteTicker documents stop() from on_close as the way to prevent
+            # another reconnect and terminate its Twisted reactor.
+            self.ticker.stop()
 
     def on_reconnect(self, ws, attempts) -> None:
         self.log.warning("Reconnect attempt: %s", attempts)

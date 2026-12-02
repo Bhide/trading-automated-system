@@ -916,6 +916,7 @@ def main():
         on_subscription_ready=mark_subscription_healthy,
         on_subscription_failure=mark_subscription_unhealthy,
         log_event=log_event,
+        stop_reactor_on_close=bool(os.getenv("NIFTYBOT_SMOKE_SECONDS")),
         logger=logger,
     )
     feed_callbacks.install(on_ticks)
