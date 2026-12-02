@@ -47,6 +47,10 @@ def test_merge_creates_new_ordered_file_and_integrity_report(tmp_path):
     assert report["snapshots_with_two_sided_quotes"] == 3
     assert report["sha256"]
     assert report["bytes"] == output.stat().st_size
+    assert report["quality"]["timestamp_gaps_over_2_seconds"] == 2
+    assert report["quality"]["longest_feed_disconnected_seconds"] == 60
+    assert report["quality"]["connected_snapshots_with_full_indicators"] == 2
+    assert report["quality"]["connected_option_quotes_age_over_10_seconds"] == 0
 
 
 def test_merge_rejects_out_of_order_inputs_without_publishing(tmp_path):

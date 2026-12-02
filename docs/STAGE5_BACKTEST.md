@@ -62,6 +62,12 @@ each row. Recording is disabled when the variable is unset. A clock correction t
 makes timestamps duplicate or move backward fails the worker closed rather than
 silently writing an invalid chronological dataset.
 
+For persistent run logs, set `NIFTYBOT_COLLECTOR_LOG_FILE` to a new file in the same
+collection directory. The collector writes detailed logs there with exclusive-create
+semantics and rate-limits repeated runtime-cycle messages to status changes and a
+60-second heartbeat. Set the same variable when starting the dashboard to show the
+collector log panel for that run.
+
 Collection still requires the separately authorized collector startup and its existing
 market-data and paper database initialization. Do not use the production database paths
 for a collection run without first choosing isolated paths and authorizing that run.
@@ -73,10 +79,10 @@ The local dashboard includes a read-only Stage 5 collection card. It discovers t
 newest JSONL file under `data/stage5_collection_*` (or uses
 `NIFTYBOT_STAGE5_SNAPSHOT_FILE` when configured for the dashboard process) and shows
 write freshness, feed state, latest snapshot time, option quote count, and file size.
-The card reads only the JSONL tail and does not display console logs. The dashboard's
-existing status endpoint also reads its configured market-data database, so set
-`NIFTYBOT_MARKET_DB_FILE` to the isolated collection database when viewing an active
-Stage 5 run.
+The card reads only the JSONL tail. The dashboard can display the separate collector log
+file when `NIFTYBOT_COLLECTOR_LOG_FILE` is set. Its existing status endpoint also reads
+the configured market-data database, so set `NIFTYBOT_MARKET_DB_FILE` to the isolated
+collection database when viewing an active Stage 5 run.
 
 The collector now schedules a graceful WebSocket shutdown at **15:45 IST** by default,
 the current normal NSE equity-derivatives market close. Set
@@ -101,9 +107,9 @@ python scripts/stage5_dataset.py \
 The command refuses inputs modified in the last 30 seconds, validates every row and
 strict timestamp ordering across files, verifies the sources did not change during the
 merge, and publishes a new output without overwriting an existing file. It reports the
-session dates, feed and quote coverage, byte size, and SHA-256. Keep the source files
-unchanged. A valid merged file is still not enough for an out-of-sample test until it
-contains multiple sessions.
+session dates, feed and quote coverage, timestamp gaps, disconnected intervals, stale
+quote counts, byte size, and SHA-256. Keep the source files unchanged. A valid merged
+file is still not enough for an out-of-sample test until it contains multiple sessions.
 
 ## Run an out-of-sample split
 

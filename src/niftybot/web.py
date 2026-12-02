@@ -35,7 +35,9 @@ DB_FILE = Path(
     os.getenv("NIFTYBOT_MARKET_DB_FILE", BASE_DIR / "data" / "nifty_bot.sqlite3")
 ).expanduser()
 COLLECTOR_FILE = BASE_DIR / "scripts" / "market_data_collector.py"
-LOG_FILE = BASE_DIR / "logs" / "collector.log"
+LOG_FILE = Path(
+    os.getenv("NIFTYBOT_COLLECTOR_LOG_FILE", BASE_DIR / "logs" / "collector.log")
+).expanduser()
 SNAPSHOT_RUNNER_FILE = BASE_DIR / "scripts" / "option_chain_snapshot_runner.py"
 SNAPSHOT_LOG_FILE = BASE_DIR / "logs" / "snapshot_runner.log"
 

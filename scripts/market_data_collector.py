@@ -23,6 +23,7 @@ from niftybot_stage4.paper_runtime import PaperRuntime
 from niftybot_stage4.runtime_worker import FeedHealth, PaperRuntimeWorker
 from niftybot_stage4.collector_callbacks import CollectorFeedCallbacks
 from niftybot_stage4.market_session import parse_market_close, seconds_until_market_close
+from niftybot_stage4.run_logging import RateLimitedRuntimeLogger, RunLogSession
 from niftybot_stage5.backtest import JsonlSnapshotRecorder
 from kiteconnect import KiteConnect, KiteTicker
 
@@ -40,6 +41,7 @@ MASTER_FILE = BASE_DIR / "data" / "nfo_instruments.csv"
 DB_FILE = Path(os.getenv("NIFTYBOT_MARKET_DB_FILE", BASE_DIR / "data" / "nifty_bot.sqlite3")).expanduser()
 PAPER_DB_FILE = Path(os.getenv("NIFTYBOT_PAPER_DB_FILE", BASE_DIR / "data" / "paper_trading.sqlite3")).expanduser()
 STAGE5_SNAPSHOT_FILE = os.getenv("NIFTYBOT_STAGE5_SNAPSHOT_FILE")
+COLLECTOR_LOG_FILE = os.getenv("NIFTYBOT_COLLECTOR_LOG_FILE")
 PAPER_INITIAL_CAPITAL = 10_000.0
 
 SPOT_TOKEN = 256265
@@ -475,9 +477,13 @@ def log_event(event_type, details=""):
 def main():
 
     snapshot_recorder = None
+    run_log = None
     if STAGE5_SNAPSHOT_FILE:
         snapshot_recorder = JsonlSnapshotRecorder(Path(STAGE5_SNAPSHOT_FILE).expanduser())
         logger.info("Stage 5 snapshot recording enabled: %s", STAGE5_SNAPSHOT_FILE)
+    if COLLECTOR_LOG_FILE:
+        run_log = RunLogSession(COLLECTOR_LOG_FILE)
+        logger.info("Collector log file: %s", COLLECTOR_LOG_FILE)
 
     initialise_database()
 
@@ -953,8 +959,7 @@ def main():
             now=datetime.now(ZoneInfo("Asia/Kolkata")),
         )
 
-    def report_runtime_result(result):
-        logger.info("Paper runtime cycle: %s | %s", result.status, result.message)
+    report_runtime_result = RateLimitedRuntimeLogger(logger)
 
     processed_spot_version = 0
 
@@ -1071,6 +1076,8 @@ def main():
         logger.info("Ticks saved: %s", writer_stats["saved"])
         logger.info("Ticks dropped: %s", writer_stats["dropped"])
         logger.info("Ticks failed: %s", writer_stats["failed"])
+        if run_log is not None:
+            run_log.close()
 
 
 if __name__ == "__main__":

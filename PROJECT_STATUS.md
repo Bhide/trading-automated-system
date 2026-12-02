@@ -23,7 +23,7 @@ Last updated: 2 December 2026
 | 3 | Rule-based signal and risk engine | Implemented; evaluated live snapshots during the smoke, with no actionable entry in that interval |
 | 4 | Paper fills, exits, costs/slippage, persistent daily risk state, trade journal | Implemented and covered by unit/integration tests |
 | 4.5 | Collector adapter, explicit feed health, worker lifecycle and PaperRuntime integration | Complete; latest full suite has 190 passing tests and a 30-second authorized feed/runtime smoke completed |
-| 5 | Historical backtest and out-of-sample evaluation | Backtester, opt-in recorder, market-close stop and safe JSONL merge/validation CLI implemented; collecting multi-session data; no performance result yet |
+| 5 | Historical backtest and out-of-sample evaluation | Backtester, recorder, market-close stop, run-file logging and quality-reporting merge CLI implemented; multi-session data collection remains; no performance result yet |
 | 6 | Telegram alerts and dashboard | Read-only Stage 5 collection card and external-recorder detection added; Telegram alerts and broader dashboard work remain |
 | 7 | Separate live-execution/regulatory review only after adequate paper evidence | Not started; live execution is not implemented or enabled |
 
@@ -57,8 +57,8 @@ Last updated: 2 December 2026
 
 ## Latest verification
 
-- Latest full suite: `.venv/bin/python -m pytest -q` — **190 passed**.
-- Stage 5 collection was stopped cleanly at 15:28 IST on 2 December 2026. Four stopped runs were consolidated into `data/stage5_collection_20261202/snapshots_20261202_merged.jsonl`: 13,621 snapshots across one session (12,111 connected, 1,510 disconnected), 13,616 snapshots with two-sided option quotes; 122,048,603 bytes; SHA-256 `3566321abccacc0df80fac73c32775948bf3159bef0add5a3b5dcaa5b7d27c46`. Source runs and isolated databases are preserved.
+- Latest full suite: `.venv/bin/python -m pytest -q` — **192 passed**.
+- Stage 5 collection was stopped cleanly at 15:28 IST on 2 December 2026. Four stopped runs were consolidated into `data/stage5_collection_20261202/snapshots_20261202_merged.jsonl`: 13,621 snapshots across one session (12,111 connected, 1,510 disconnected), 13,616 snapshots with two-sided option quotes; 122,048,603 bytes; SHA-256 `3566321abccacc0df80fac73c32775948bf3159bef0add5a3b5dcaa5b7d27c46`. Audit found 7 timestamp gaps over 2 seconds (largest 817.72 seconds), a longest disconnected interval of 2,864.9 seconds, and 705 connected option quotes older than 10 seconds. Source runs and isolated databases are preserved; this session is not a suitable standalone OOS dataset.
 - Authorized read-only Kite smoke: 30 seconds; 1,305 market ticks, one successful subscription setup, and 29 paper-runtime audit events.
 - During that interval, Stage 3/runtime blocked entries because estimated one-lot premium debit was about ₹12.9k–₹13.1k against ₹10,000 paper capital. No simulated position was opened.
 - Both smoke databases were temporary and removed after shutdown. The collector and real project databases were not used outside those temporary paths.
