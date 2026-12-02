@@ -2,12 +2,13 @@
 
 ## Executive summary
 
-The paper-only trading system has a working Stage 1–4.5 foundation: market data can flow
-through the collector, signal engine, and paper runtime, and the integration is covered by
-the automated suite. Stage 5's recorder, dataset validation, merge tooling, and offline
-backtester are implemented. The main gap is now **evidence**, not basic runtime plumbing:
-there is only one collected session, and that session has substantial feed interruptions.
-No historical performance conclusion can be drawn yet.
+The long-term goal is an actual algorithmic trading system with broker order execution.
+The project is currently in its read-only market-data and paper-trading phase: its Stage
+1–4.5 foundation carries market data through the collector, signal engine, and paper
+runtime, and Stage 5's recorder, dataset validation, merge tooling, and offline backtester
+are implemented. Live order execution is not implemented or ready. The main current gap
+is **evidence**: there is only one collected session, and that session has substantial
+feed interruptions. No historical performance conclusion can be drawn yet.
 
 The latest recorded full test run was **192 passed**. A short, authorized read-only market
 smoke exercised the integration; it did not open a simulated trade because the estimated
@@ -22,7 +23,7 @@ or enabled.
 | Stage 5 tooling | Implemented | Snapshot recorder, quality-aware merge, and isolated chronological backtester are available. |
 | Stage 5 data | Incomplete | One session is recorded; outages and limited session count make it insufficient for evaluation. |
 | Stage 6 dashboard | Partial | Read-only collection status and log display support exist; Telegram and broader dashboard work remain. |
-| Stage 7 | Not started | Any separate live-execution or regulatory review is outside the current paper-only scope. |
+| Stage 7 | Not started | A separate evidence-gated live-execution design, broker integration, operational controls, and regulatory review are required to reach the long-term goal. Live execution is not implemented or ready. |
 
 These milestones differ in size, so a single percentage would be misleading. The core
 paper runtime is built; multi-session data collection and strategy evaluation are the
@@ -82,6 +83,14 @@ and no-trade sessions as they occur.
 
 Stage 6 still needs a decision on Telegram alerts and any broader dashboard scope. Keep
 those tasks separate from evidence collection so they do not delay getting a clean dataset.
+
+### 5. Reach the actual end goal
+
+After adequate data and paper evidence, define and complete a separate live-execution
+stage: broker order integration, order/position reconciliation, duplicate-order protection,
+failure recovery, operator controls, monitoring, and applicable legal/regulatory review.
+This work has not started and must not be treated as available or ready in the current
+system.
 
 ## Known limitations
 

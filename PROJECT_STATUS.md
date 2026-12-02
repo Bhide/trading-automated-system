@@ -7,6 +7,8 @@ Last updated: 2 December 2026
 - Developer environment: macOS, Python 3.11.3, project currently located at:
   `/Users/admin/Documents/Kite Zerodha automation/nifty_options_bot_stage1 2`
 - Broker/data provider: Zerodha Kite Connect.
+- Long-term objective: an algorithmic trading system with broker order execution, reached
+  only after the required data, paper-evidence, operational, and regulatory gates.
 - Execution mode: **read-only market data + paper trading only**.
 - Real-money order placement is not implemented or permitted in these stages.
 - Never put API key, API secret, request token, or access token in chat, source control,
