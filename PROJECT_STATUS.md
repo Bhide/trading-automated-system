@@ -1,6 +1,6 @@
 # NIFTY Options Bot — Project Status
 
-Last updated: 26 November 2026
+Last updated: 2 December 2026
 
 ## Environment and safety decisions
 
@@ -18,13 +18,14 @@ Last updated: 26 November 2026
 
 | Stage | Work | Status |
 |---|---|---|
-| 1 | Architecture, Python setup, `.env`, SQLite base, token helper, paper-only guard | Completed; user previously reported startup and 12 tests passing |
-| 2 | Read-only NIFTY spot/future/option scanner, WebSocket ticks, OI/PCR/IV, indicators, SQLite | Package delivered as `nifty_options_bot_stage2_readonly_scanner.zip`; local Kite profile/WebSocket test still needs user-side verification |
-| 3 | Rule-based signal and risk engine, Stage 2 adapter, unit tests | Package delivered as `nifty_options_bot_stage3_signal_risk.zip`; 12 local build-environment tests pass; demo uses synthetic data |
-| 4 | Paper fills, exits, costs/slippage, persistent daily risk state, trade journal | Not started |
-| 5 | Historical backtest, out-of-sample validation, realistic cost model | Not started |
+| 1 | Architecture, Python setup, `.env`, SQLite base, token helper, paper-only guard | Complete |
+| 2 | Read-only NIFTY spot/future/options collector, WebSocket ticks, candles and market-data SQLite | Implemented; verified in a short authorized read-only feed smoke |
+| 3 | Rule-based signal and risk engine | Implemented; evaluated live snapshots during the smoke, with no actionable entry in that interval |
+| 4 | Paper fills, exits, costs/slippage, persistent daily risk state, trade journal | Implemented and covered by unit/integration tests |
+| 4.5 | Collector adapter, explicit feed health, worker lifecycle and PaperRuntime integration | Complete; 166 tests pass and a 30-second authorized feed/runtime smoke completed |
+| 5 | Historical backtest and out-of-sample evaluation | Not started |
 | 6 | Telegram alerts and dashboard | Not started |
-| 7 | Separate live-execution/regulatory review only after adequate paper evidence | Not started; not enabled by default |
+| 7 | Separate live-execution/regulatory review only after adequate paper evidence | Not started; live execution is not implemented or enabled |
 
 ## Risk limits — fixed starting baseline
 
@@ -36,7 +37,7 @@ Last updated: 26 November 2026
 - One complete exchange lot per entry; no fractional lot sizing
 - No averaging down or adding to an open position
 - No expiry-day entries initially
-- No overnight positions; Stage 4 must implement and test a forced square-off
+- No overnight positions; runtime blocks unresolved prior-session positions and uses the existing paper square-off behavior
 - Stale spot, futures or option quotes must fail closed
 
 ## Stage 3 research baseline (not validated)
@@ -54,14 +55,17 @@ Last updated: 26 November 2026
 - Provisional cost/slippage buffer: 1% of premium notional; must be replaced in Stage 5 with
   verified current charges and empirical slippage
 
-## Immediate validation sequence
+## Latest verification
 
-1. Install Stage 2 overlay and run `python -m niftybot_stage2 --test-connection`.
-2. Run `python -m niftybot_stage2` during market hours; verify spot/future WebSocket ticks,
-   expiry/ATM resolution, option quote depth and SQLite writes. No order is sent.
-3. Merge Stage 3 overlay; run `python -m pytest -q tests` and `python -m niftybot_stage3`.
-4. Only after Stage 2 data is verified should Stage 4 wire signal evaluations into the
-   persistent paper simulator.
+- Full suite: `python -m pytest -q` — **166 passed**.
+- Authorized read-only Kite smoke: 30 seconds; 1,305 market ticks, one successful subscription setup, and 29 paper-runtime audit events.
+- During that interval, Stage 3/runtime blocked entries because estimated one-lot premium debit was about ₹12.9k–₹13.1k against ₹10,000 paper capital. No simulated position was opened.
+- Both smoke databases were temporary and removed after shutdown. The collector and real project databases were not used outside those temporary paths.
+- No live-order calls were made. This smoke verifies a short data/runtime path only; it does not validate strategy profitability, long-run reliability, or real-market fills.
+
+## Next stage
+
+Stage 5 is the next development stage: historical backtesting and out-of-sample evaluation with realistic costs. Keep it offline and read-only, and do not use the live collector as a test harness.
 
 ## Known limitations
 
@@ -70,4 +74,4 @@ Last updated: 26 November 2026
 - Stage 2 PCR is limited to the selected ATM-centred strikes, not the complete chain.
 - Stage 2 IV is a Black–Scholes estimate, not exchange-published IV.
 - Global markets/news are not yet connected; news risk defaults to `unknown`.
-- Stage 3 has not been evaluated against real market data and no profitability claim is made.
+- The short live smoke did not produce an actionable/affordable paper entry. No profitability claim is made, and the strategy remains unvalidated.
