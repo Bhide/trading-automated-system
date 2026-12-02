@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nifty-options-bot"
+version = "0.1.0"
+description = "Stage-by-stage NIFTY long-option scanner and paper-trading research project"
+requires-python = ">=3.11"
+dependencies = [
+  "kiteconnect>=5.0.1,<6",
+  "numpy>=1.26,<3",
+  "pandas>=2.2,<4",
+  "python-dotenv>=1.0,<2",
+"fastapi>=0.115,<1",
+"uvicorn[standard]>=0.30,<1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"

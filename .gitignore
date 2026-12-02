@@ -1,0 +1,16 @@
+.env
+.secrets/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.sqlite3
+*.db
+logs/*
+!logs/.gitkeep
+data/*
+!data/.gitkeep
+.DS_Store
+dist/
+build/
+*.egg-info/

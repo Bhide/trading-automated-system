@@ -1,0 +1,54 @@
+O/p 1:
+
+spot, future, atm, expiry, contracts, expiry_options = select_instruments()
+
+    token_map = {
+        int(x["instrument_token"]): {
+            "exchange": x["exchange"],
+            "tradingsymbol": x["tradingsymbol"]
+        }
+        for x in contracts
+    }
+    token_map[int(future["instrument_token"])] = {
+    	"exchange": future["exchange"],
+    	"tradingsymbol": future["tradingsymbol"]
+    }
+
+    token_map[SPOT_TOKEN] = {
+        "exchange": "NSE",
+        "tradingsymbol": "NIFTY 50"
+    }
+
+    option_tokens = {
+        int(x["instrument_token"]) for x in contracts
+    }
+    FUTURE_TOKEN = int(future["instrument_token"])
+
+    all_tokens = [
+        SPOT_TOKEN,
+        FUTURE_TOKEN
+    ] + sorted(option_tokens)
+
+    subscription_state = {
+        "atm": atm,
+        "option_tokens": set(option_tokens),
+        "last_refresh": 0.0
+    }
+
+    token_map_lock = threading.RLock()
+
+    logger.info("NIFTY spot: %s", spot)
+    logger.info(
+    "NIFTY future: %s | Expiry: %s | Token: %s",
+    future["tradingsymbol"],
+    future["expiry"],
+    FUTURE_TOKEN
+)
+    logger.info("ATM strike: %s", atm)
+    logger.info("Expiry: %s", expiry)
+    logger.info("Option contracts: %s", len(contracts))
+    logger.info("Total subscriptions: %s", len(all_tokens))
+
+O/p 2:
+
+No output
