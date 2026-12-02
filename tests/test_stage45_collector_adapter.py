@@ -2,6 +2,7 @@ from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from niftybot_stage4.collector_adapter import build_market_snapshot
+from niftybot_stage4.candles import Candle
 from niftybot_stage4.runtime_worker import FeedHealth, PaperRuntimeWorker
 
 
@@ -69,6 +70,31 @@ def test_adapter_rejects_stale_future_and_malformed_depth():
     assert snapshot.option_quotes == ()
 
 
+def test_missing_spot_future_and_actual_candles_remain_distinct():
+    now = datetime(2026, 12, 2, 10, 0, tzinfo=IST)
+    candles = [
+        Candle(
+            timestamp=datetime(2026, 12, 2, 9, 15, tzinfo=IST)
+            + timedelta(minutes=offset),
+            open=26000 + offset,
+            high=26001 + offset,
+            low=25999 + offset,
+            close=26000.5 + offset,
+        )
+        for offset in range(30)
+    ]
+    snapshot = build_market_snapshot(
+        market_ticks={}, token_map={}, active_option_tokens=set(),
+        candles=candles, spot_token=1, future_token=2, now=now,
+    )
+    assert snapshot.spot_price is None and snapshot.spot_age_seconds is None
+    assert snapshot.future_price is None and snapshot.future_age_seconds is None
+    assert snapshot.ema9 is not None and snapshot.ema21 is not None
+    assert snapshot.rsi14 is not None and snapshot.atr14 is not None
+    assert snapshot.opening_range_high == 26015
+    assert snapshot.opening_range_low == 25999
+
+
 def test_feed_health_fails_closed_until_connected_and_recent_tick():
     health = FeedHealth()
     health.tick(100)
@@ -97,3 +123,26 @@ def test_worker_shutdown_and_exception_limit():
     assert not worker.thread.is_alive()
     assert "error limit" in health.snapshot().reason
     assert worker.stop(timeout=1)
+
+
+def test_worker_runs_subscription_hook_before_snapshot_runtime_cycle():
+    import threading
+
+    cycle_done = threading.Event()
+    order = []
+
+    class RecordingRuntime:
+        def process_snapshot(self, snapshot, *, feed_connected):
+            order.append("runtime")
+            cycle_done.set()
+            return type("Result", (), {"status": "NO_SIGNAL", "message": "test"})()
+
+    worker = PaperRuntimeWorker(
+        RecordingRuntime(), lambda: order.append("snapshot") or object(),
+        FeedHealth(), poll_interval=1,
+        before_cycle=lambda: order.append("refresh"),
+    )
+    worker.start()
+    assert cycle_done.wait(1)
+    assert worker.stop(timeout=1)
+    assert order == ["refresh", "snapshot", "runtime"]

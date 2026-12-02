@@ -21,6 +21,7 @@ from niftybot_stage4.collector_adapter import build_market_snapshot
 from niftybot_stage4.paper_engine import PaperEngine, PaperConfig
 from niftybot_stage4.paper_runtime import PaperRuntime
 from niftybot_stage4.runtime_worker import FeedHealth, PaperRuntimeWorker
+from niftybot_stage4.collector_callbacks import CollectorFeedCallbacks
 from kiteconnect import KiteConnect, KiteTicker
 
 # =========================================================
@@ -520,6 +521,7 @@ def main():
     }
 
     token_map_lock = threading.RLock()
+    collector_snapshot_lock = threading.RLock()
     market_state = MarketState()
 
         # -----------------------------------------------------
@@ -590,6 +592,8 @@ def main():
     last_tick_received = {
         "time": None
     }
+    latest_spot = {"version": 0, "price": None}
+    latest_spot_lock = threading.Lock()
 
     subscription_health = {
         "healthy": True,
@@ -625,7 +629,10 @@ def main():
                 (spot_price / STRIKE_STEP) + 0.5
             ) * STRIKE_STEP
 
-            old_atm = subscription_state["atm"]
+            with token_map_lock:
+                old_atm = subscription_state["atm"]
+                last_refresh = subscription_state["last_refresh"]
+                old_tokens = set(subscription_state["option_tokens"])
 
             # Wait for a movement of at least two strikes.
             if abs(new_atm - old_atm) < (2 * STRIKE_STEP):
@@ -633,7 +640,7 @@ def main():
 
             now_mono = time.monotonic()
 
-            if now_mono - subscription_state["last_refresh"] < 3:
+            if now_mono - last_refresh < 3:
                 return
 
             new_contracts = contracts_for_atm(
@@ -692,7 +699,6 @@ def main():
                     )
                     return
 
-            old_tokens = set(subscription_state["option_tokens"])
             new_tokens = set(new_map)
 
             additions = new_tokens - old_tokens
@@ -700,8 +706,9 @@ def main():
 
             # Register additions before subscribing, so incoming
             # ticks can be recognized by the tick callback.
-            with token_map_lock:
-                token_map.update(new_map)
+            with collector_snapshot_lock:
+                with token_map_lock:
+                    token_map.update(new_map)
 
             try:
                 if additions:
@@ -746,16 +753,16 @@ def main():
                 )
                 return
 
-            with token_map_lock:
-                for token in removals:
-                    token_map.pop(token, None)
-
-            with token_map_lock:
-                subscription_state["option_tokens"] = new_tokens
-                subscription_state["atm"] = new_atm
-                subscription_state["last_refresh"] = now_mono
-                subscription_health["healthy"] = True
-                subscription_health["reason"] = None
+            with collector_snapshot_lock:
+                with token_map_lock:
+                    for token in removals:
+                        token_map.pop(token, None)
+                    subscription_state["option_tokens"] = new_tokens
+                    subscription_state["atm"] = new_atm
+                    subscription_state["last_refresh"] = now_mono
+                with subscription_health_lock:
+                    subscription_health["healthy"] = True
+                    subscription_health["reason"] = None
             feed_health.set_subscription_health(True)
 
             logger.info(
@@ -782,56 +789,48 @@ def main():
             log_event("ATM_TRACKING_ERROR", "See collector log")
 
     # -----------------------------------------------------
-    # WEBSOCKET CALLBACKS
+    # WEBSOCKET TICK PROCESSOR
     # -----------------------------------------------------
-
-    def on_connect(ws, response):
-        logger.info("WebSocket connected")
-        feed_health.disconnected("subscription setup in progress")
-        try:
-            with token_map_lock:
-                active_option_tokens = sorted(subscription_state["option_tokens"])
-            ws.subscribe([SPOT_TOKEN, FUTURE_TOKEN] + active_option_tokens)
-            ws.set_mode(ws.MODE_QUOTE, [SPOT_TOKEN, FUTURE_TOKEN])
-            ws.set_mode(ws.MODE_FULL, active_option_tokens)
-        except Exception as exc:
-            mark_subscription_unhealthy(f"initial subscription/mode setup failed: {exc}")
-            logger.exception("Initial websocket subscription setup failed")
-            return
-
-        with subscription_health_lock:
-            subscription_health["healthy"] = True
-            subscription_health["reason"] = None
-        feed_health.set_subscription_health(True)
-        feed_health.connected(True)
-
-        log_event(
-            "CONNECTED",
-            f"Subscribed to {2 + len(active_option_tokens)} instruments"
-        )
+    def update_collector_state(token, item, tick):
+        """Apply one tick and its candle under the snapshot-copy lock."""
+        with collector_snapshot_lock:
+            market_state.update(token, item)
+            if token != SPOT_TOKEN:
+                return
+            spot_price = tick.get("last_price")
+            if spot_price is None:
+                return
+            try:
+                received_at_ist = datetime.now(ZoneInfo("Asia/Kolkata"))
+                completed_candle = candle_builder.update(float(spot_price), received_at_ist)
+                if completed_candle is not None:
+                    with candle_history_lock:
+                        if not candle_history or completed_candle.timestamp > candle_history[-1].timestamp:
+                            candle_history.append(completed_candle)
+                            logger.debug("Completed NIFTY candle: %s", completed_candle.timestamp)
+            except Exception:
+                logger.exception("Failed to build live NIFTY candle")
 
     def on_ticks(ws, ticks):
 
         now = datetime.now(timezone.utc).isoformat()
 
-        last_tick_received["time"] = time.monotonic()
-        feed_health.tick(last_tick_received["time"])
-
         for tick in ticks:
 
             token = tick.get("instrument_token")
-
-            if token == SPOT_TOKEN:
-                refresh_option_subscriptions(
-                    ws,
-                    tick.get("last_price")
-                )
 
             with token_map_lock:
                 instrument = token_map.get(token)
 
             if not instrument:
                 continue
+
+            last_tick_received["time"] = time.monotonic()
+            feed_health.tick(last_tick_received["time"])
+            if token == SPOT_TOKEN:
+                with latest_spot_lock:
+                    latest_spot["version"] += 1
+                    latest_spot["price"] = tick.get("last_price")
 
             item = {
                 "kind": "tick",
@@ -895,87 +894,31 @@ def main():
                     default=json_default
                 )
             }
-            market_state.update(token, item)
-
-            # Build completed one-minute candles from NIFTY spot ticks.
-            if token == SPOT_TOKEN:
-                spot_price = tick.get("last_price")
-
-                if spot_price is not None:
-                    try:
-                        received_at_ist = datetime.now(
-                            ZoneInfo("Asia/Kolkata")
-                        )
-
-                        completed_candle = candle_builder.update(
-                            float(spot_price),
-                            received_at_ist
-                        )
-
-                        if completed_candle is not None:
-                            with candle_history_lock:
-                                if (
-                                    not candle_history
-                                    or completed_candle.timestamp
-                                    > candle_history[-1].timestamp
-                                ):
-                                    candle_history.append(
-                                        completed_candle
-                                    )
-
-                                    logger.debug(
-                                        "Completed NIFTY candle: %s",
-                                        completed_candle.timestamp
-                                    )
-
-                    except Exception:
-                        logger.exception(
-                            "Failed to build live NIFTY candle"
-                        )
+            update_collector_state(token, item, tick)
 
             enqueue(item)
 
-    def on_error(ws, code, reason):
+    def mark_subscription_healthy():
+        with subscription_health_lock:
+            subscription_health["healthy"] = True
+            subscription_health["reason"] = None
 
-        logger.error("WebSocket error %s: %s", code, reason)
-        feed_health.disconnected(f"websocket error {code}: {reason}")
-        log_event("ERROR", f"{code}: {reason}")
+    def active_option_tokens():
+        with token_map_lock:
+            return tuple(subscription_state["option_tokens"])
 
-    def on_close(ws, code, reason):
-
-        logger.warning(
-            "WebSocket closed: %s %s",
-            code,
-            reason
-        )
-        feed_health.disconnected(f"websocket closed {code}: {reason}")
-
-        log_event("CLOSED", f"{code}: {reason}")
-
-    def on_reconnect(ws, attempts):
-
-        logger.warning("Reconnect attempt: %s", attempts)
-        feed_health.disconnected(f"reconnect attempt {attempts}")
-
-        log_event("RECONNECT", attempts)
-
-    def on_noreconnect(ws):
-
-        logger.error("Maximum reconnect attempts exhausted")
-        feed_health.disconnected("maximum reconnect attempts exhausted")
-
-        log_event("NO_RECONNECT", "Maximum retries exhausted")
-
-    # -----------------------------------------------------
-    # REGISTER CALLBACKS
-    # -----------------------------------------------------
-
-    ticker.on_connect = on_connect
-    ticker.on_ticks = on_ticks
-    ticker.on_error = on_error
-    ticker.on_close = on_close
-    ticker.on_reconnect = on_reconnect
-    ticker.on_noreconnect = on_noreconnect
+    feed_callbacks = CollectorFeedCallbacks(
+        ticker,
+        spot_token=SPOT_TOKEN,
+        future_token=FUTURE_TOKEN,
+        option_tokens=active_option_tokens,
+        feed_health=feed_health,
+        on_subscription_ready=mark_subscription_healthy,
+        on_subscription_failure=mark_subscription_unhealthy,
+        log_event=log_event,
+        logger=logger,
+    )
+    feed_callbacks.install(on_ticks)
 
     # The worker copies all collector-owned state before building a snapshot,
     # then releases those locks before entering PaperRuntime/database code.
@@ -984,12 +927,13 @@ def main():
     )))
 
     def make_runtime_snapshot():
-        with token_map_lock:
-            metadata_copy = {int(k): dict(v) for k, v in token_map.items()}
-            active_copy = set(subscription_state["option_tokens"])
-        with candle_history_lock:
-            candles_copy = list(candle_history)
-        ticks_copy = market_state.snapshot()
+        with collector_snapshot_lock:
+            with token_map_lock:
+                metadata_copy = {int(k): dict(v) for k, v in token_map.items()}
+                active_copy = set(subscription_state["option_tokens"])
+            with candle_history_lock:
+                candles_copy = list(candle_history)
+            ticks_copy = market_state.snapshot()
         return build_market_snapshot(
             market_ticks=ticks_copy,
             token_map=metadata_copy,
@@ -1003,10 +947,23 @@ def main():
     def report_runtime_result(result):
         logger.info("Paper runtime cycle: %s | %s", result.status, result.message)
 
+    processed_spot_version = 0
+
+    def refresh_subscriptions_before_runtime_cycle():
+        nonlocal processed_spot_version
+        with latest_spot_lock:
+            version = latest_spot["version"]
+            spot_price = latest_spot["price"]
+        if version == 0 or version == processed_spot_version:
+            return
+        processed_spot_version = version
+        refresh_option_subscriptions(ticker, spot_price)
+
     runtime_worker = PaperRuntimeWorker(
         runtime, make_runtime_snapshot, feed_health,
         poll_interval=1.0,
         on_result=report_runtime_result,
+        before_cycle=refresh_subscriptions_before_runtime_cycle,
         logger=logger,
     )
 

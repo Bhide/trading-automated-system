@@ -7,6 +7,8 @@ import pytest
 from niftybot_stage3.engine import evaluate
 from niftybot_stage3.models import EngineConfig, MarketSnapshot, OptionQuote, RiskState
 from niftybot_stage4.paper_runtime import PaperRuntime, PaperRuntimeConfig
+from niftybot_stage4.database import PaperDatabase
+from niftybot_stage4.paper_engine import PaperConfig, PaperEngine
 
 IST = ZoneInfo("Asia/Kolkata")
 SESSION = date(2026, 11, 30)
@@ -119,6 +121,20 @@ def test_valid_snapshot_opens_one_paper_position():
     assert len(engine.open_calls) == 1
     assert db.open_position["status"] == "OPEN"
     assert db.events[-1][0] == "PAPER_ENTRY_OPENED"
+
+
+def test_runtime_and_real_paper_engine_use_only_temporary_database(tmp_path):
+    db = PaperDatabase(tmp_path / "paper-runtime-integration.sqlite3")
+    engine = PaperEngine(db, PaperConfig())
+    runtime = PaperRuntime(db, engine)
+
+    opened = runtime.process_snapshot(make_snapshot(), feed_connected=True)
+    repeated = runtime.process_snapshot(make_snapshot(), feed_connected=True)
+
+    assert opened.status == "PAPER_ENTRY_OPENED"
+    assert repeated.status == "POSITION_MONITORED"
+    assert db.get_open_position()["status"] == "OPEN"
+    assert db.get_daily_stats(SESSION)["entries"] == 1
 
 
 def test_repeated_snapshots_do_not_open_a_second_position():
