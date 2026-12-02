@@ -80,7 +80,7 @@ You can defer creating Kite credentials until Stage 2.
 | 3 | Rule-based CE/PE signal engine and risk filters | Implemented |
 | 4 | Paper fills, positions, exits, costs and daily risk locks | Implemented |
 | 4.5 | Collector adapter, feed health, worker lifecycle and PaperRuntime integration | Complete |
-| 5 | Offline paper-runtime backtester and date-based out-of-sample split | Framework implemented; forward snapshot collection underway |
+| 5 | Offline backtester, forward snapshot recorder and JSONL consolidation | Implemented; multi-session collection underway |
 | 6 | Telegram alerts and local dashboard | Stage 5 collection status panel implemented; Telegram pending |
 | 7 | Reassess current Zerodha/SEBI/exchange requirements; live readiness design only after evidence | Not authorised |
 

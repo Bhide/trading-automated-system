@@ -22,8 +22,8 @@ Last updated: 2 December 2026
 | 2 | Read-only NIFTY spot/future/options collector, WebSocket ticks, candles and market-data SQLite | Implemented; verified in a short authorized read-only feed smoke |
 | 3 | Rule-based signal and risk engine | Implemented; evaluated live snapshots during the smoke, with no actionable entry in that interval |
 | 4 | Paper fills, exits, costs/slippage, persistent daily risk state, trade journal | Implemented and covered by unit/integration tests |
-| 4.5 | Collector adapter, explicit feed health, worker lifecycle and PaperRuntime integration | Complete; latest full suite has 186 passing tests and a 30-second authorized feed/runtime smoke completed |
-| 5 | Historical backtest and out-of-sample evaluation | Backtester, opt-in forward snapshot recorder and market-close shutdown trigger implemented; awaiting a qualifying timestamped dataset; no performance result yet |
+| 4.5 | Collector adapter, explicit feed health, worker lifecycle and PaperRuntime integration | Complete; latest full suite has 190 passing tests and a 30-second authorized feed/runtime smoke completed |
+| 5 | Historical backtest and out-of-sample evaluation | Backtester, opt-in recorder, market-close stop and safe JSONL merge/validation CLI implemented; collecting multi-session data; no performance result yet |
 | 6 | Telegram alerts and dashboard | Read-only Stage 5 collection card and external-recorder detection added; Telegram alerts and broader dashboard work remain |
 | 7 | Separate live-execution/regulatory review only after adequate paper evidence | Not started; live execution is not implemented or enabled |
 
@@ -57,7 +57,7 @@ Last updated: 2 December 2026
 
 ## Latest verification
 
-- Latest full suite: `.venv/bin/python -m pytest -q` — **186 passed**.
+- Latest full suite: `.venv/bin/python -m pytest -q` — **190 passed**.
 - Stage 5 forward snapshot collection is running with isolated market-data and paper databases under `data/stage5_collection_20261202/`. The initial run wrote 1,028 rows to `snapshots_retry1.jsonl`; the restarted run writes `snapshots_market_close.jsonl` and confirmed its automatic 15:45 IST stop trigger at startup.
 - Authorized read-only Kite smoke: 30 seconds; 1,305 market ticks, one successful subscription setup, and 29 paper-runtime audit events.
 - During that interval, Stage 3/runtime blocked entries because estimated one-lot premium debit was about ₹12.9k–₹13.1k against ₹10,000 paper capital. No simulated position was opened.

@@ -87,6 +87,24 @@ derivatives contracts on expiry day; the default timer follows the normal sessio
 Check the [current NSE schedule](https://nsearchives.nseindia.com/web/mediaattachment/2026-11/FAQs_for_CM_and_FO_FOR_CAS_2.0_20261109152618.pdf)
 before using an override.
 
+## Consolidate stopped collection runs
+
+After all input files have stopped changing, combine runs in chronological order with:
+
+```bash
+python scripts/stage5_dataset.py \
+  --output data/stage5_collection_YYYYMMDD/snapshots_merged.jsonl \
+  data/stage5_collection_YYYYMMDD/snapshots_run1.jsonl \
+  data/stage5_collection_YYYYMMDD/snapshots_run2.jsonl
+```
+
+The command refuses inputs modified in the last 30 seconds, validates every row and
+strict timestamp ordering across files, verifies the sources did not change during the
+merge, and publishes a new output without overwriting an existing file. It reports the
+session dates, feed and quote coverage, byte size, and SHA-256. Keep the source files
+unchanged. A valid merged file is still not enough for an out-of-sample test until it
+contains multiple sessions.
+
 ## Run an out-of-sample split
 
 ```bash
