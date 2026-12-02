@@ -23,7 +23,7 @@ Last updated: 2 December 2026
 | 3 | Rule-based signal and risk engine | Implemented; evaluated live snapshots during the smoke, with no actionable entry in that interval |
 | 4 | Paper fills, exits, costs/slippage, persistent daily risk state, trade journal | Implemented and covered by unit/integration tests |
 | 4.5 | Collector adapter, explicit feed health, worker lifecycle and PaperRuntime integration | Complete; 166 tests pass and a 30-second authorized feed/runtime smoke completed |
-| 5 | Historical backtest and out-of-sample evaluation | Not started |
+| 5 | Historical backtest and out-of-sample evaluation | Foundation implemented; awaiting a qualifying timestamped historical snapshot dataset; no performance result yet |
 | 6 | Telegram alerts and dashboard | Not started |
 | 7 | Separate live-execution/regulatory review only after adequate paper evidence | Not started; live execution is not implemented or enabled |
 
@@ -65,7 +65,7 @@ Last updated: 2 December 2026
 
 ## Next stage
 
-Stage 5 is the next development stage: historical backtesting and out-of-sample evaluation with realistic costs. Keep it offline and read-only, and do not use the live collector as a test harness.
+Stage 5 is underway: provide or assemble a versioned historical snapshot dataset with contemporaneous two-sided option quotes and point-in-time indicators, then run a strict date-based out-of-sample split. Keep it offline; do not read existing project databases or use the live collector as a test harness.
 
 ## Known limitations
 
