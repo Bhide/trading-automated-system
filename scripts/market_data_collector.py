@@ -35,8 +35,8 @@ load_dotenv(BASE_DIR / ".env")
 API_KEY = os.getenv("KITE_API_KEY")
 TOKEN_FILE = BASE_DIR / ".secrets" / "access_token.json"
 MASTER_FILE = BASE_DIR / "data" / "nfo_instruments.csv"
-DB_FILE = BASE_DIR / "data" / "nifty_bot.sqlite3"
-PAPER_DB_FILE = BASE_DIR / "data" / "paper_trading.sqlite3"
+DB_FILE = Path(os.getenv("NIFTYBOT_MARKET_DB_FILE", BASE_DIR / "data" / "nifty_bot.sqlite3")).expanduser()
+PAPER_DB_FILE = Path(os.getenv("NIFTYBOT_PAPER_DB_FILE", BASE_DIR / "data" / "paper_trading.sqlite3")).expanduser()
 PAPER_INITIAL_CAPITAL = 10_000.0
 
 SPOT_TOKEN = 256265
@@ -967,6 +967,26 @@ def main():
         logger=logger,
     )
 
+    smoke_timer = None
+    smoke_seconds_raw = os.getenv("NIFTYBOT_SMOKE_SECONDS")
+    if smoke_seconds_raw:
+        try:
+            smoke_seconds = int(smoke_seconds_raw)
+        except ValueError as exc:
+            raise ValueError("NIFTYBOT_SMOKE_SECONDS must be an integer") from exc
+        if not 30 <= smoke_seconds <= 300:
+            raise ValueError("NIFTYBOT_SMOKE_SECONDS must be between 30 and 300")
+
+        def stop_bounded_smoke():
+            logger.info("Bounded read-only smoke duration reached; closing feed")
+            try:
+                ticker.close()
+            except Exception:
+                logger.exception("Could not close websocket at smoke duration")
+
+        smoke_timer = threading.Timer(smoke_seconds, stop_bounded_smoke)
+        smoke_timer.daemon = True
+
     # -----------------------------------------------------
     # START STREAMING
     # -----------------------------------------------------
@@ -976,6 +996,8 @@ def main():
     logger.info("Press CTRL+C to stop")
 
     try:
+        if smoke_timer is not None:
+            smoke_timer.start()
         runtime_worker.start()
         ticker.connect()
 
@@ -984,6 +1006,10 @@ def main():
         logger.info("Shutdown requested")
 
     finally:
+
+        if smoke_timer is not None:
+            smoke_timer.cancel()
+            smoke_timer.join(timeout=1)
 
         feed_health.disconnected("collector shutdown")
         if not runtime_worker.stop(timeout=10):
