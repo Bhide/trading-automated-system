@@ -58,7 +58,7 @@ Last updated: 2 December 2026
 ## Latest verification
 
 - Latest full suite: `.venv/bin/python -m pytest -q` — **190 passed**.
-- Stage 5 forward snapshot collection is running with isolated market-data and paper databases under `data/stage5_collection_20261202/`. The initial run wrote 1,028 rows to `snapshots_retry1.jsonl`; the restarted run writes `snapshots_market_close.jsonl` and confirmed its automatic 15:45 IST stop trigger at startup.
+- Stage 5 collection was stopped cleanly at 15:28 IST on 2 December 2026. Four stopped runs were consolidated into `data/stage5_collection_20261202/snapshots_20261202_merged.jsonl`: 13,621 snapshots across one session (12,111 connected, 1,510 disconnected), 13,616 snapshots with two-sided option quotes; 122,048,603 bytes; SHA-256 `3566321abccacc0df80fac73c32775948bf3159bef0add5a3b5dcaa5b7d27c46`. Source runs and isolated databases are preserved.
 - Authorized read-only Kite smoke: 30 seconds; 1,305 market ticks, one successful subscription setup, and 29 paper-runtime audit events.
 - During that interval, Stage 3/runtime blocked entries because estimated one-lot premium debit was about ₹12.9k–₹13.1k against ₹10,000 paper capital. No simulated position was opened.
 - Both smoke databases were temporary and removed after shutdown. The collector and real project databases were not used outside those temporary paths.
