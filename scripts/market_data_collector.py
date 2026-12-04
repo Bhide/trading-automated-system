@@ -989,6 +989,9 @@ def main():
 
     def stop_at_market_close():
         logger.info("Market close stop trigger reached; closing feed")
+        # Closing the socket stops KiteTicker retries, but the Twisted reactor
+        # remains blocked unless the subsequent close callback stops it.
+        feed_callbacks.stop_reactor_on_close = True
         try:
             ticker.close()
         except Exception:
@@ -999,6 +1002,11 @@ def main():
     )
     market_close_timer = threading.Timer(market_close_delay, stop_at_market_close)
     market_close_timer.daemon = True
+    logger.info(
+        "Market close shutdown timer armed for %s IST (%.1f seconds)",
+        market_close_time.strftime("%H:%M"),
+        market_close_delay,
+    )
 
     smoke_seconds_raw = os.getenv("NIFTYBOT_SMOKE_SECONDS")
     if smoke_seconds_raw:

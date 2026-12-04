@@ -104,3 +104,11 @@ def test_bounded_smoke_stops_reactor_from_close_callback():
     ticker.on_close(ws, 1000, "bounded smoke stopped")
     assert not health.snapshot().connected
     assert ticker.stop_calls == 1
+
+
+def test_market_close_can_enable_reactor_stop_for_close_callback():
+    ticker, callbacks, health, _, _, _, _, ws = make_callbacks()
+    callbacks.stop_reactor_on_close = True
+    ticker.on_close(ws, 1000, "market close")
+    assert not health.snapshot().connected
+    assert ticker.stop_calls == 1
