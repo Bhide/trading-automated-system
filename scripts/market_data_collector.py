@@ -981,6 +981,7 @@ def main():
         on_snapshot=snapshot_recorder.record if snapshot_recorder else None,
         logger=logger,
     )
+    feed_callbacks.runtime_worker = runtime_worker
 
     smoke_timer = None
     market_close_timer = None
@@ -1031,7 +1032,6 @@ def main():
         if smoke_timer is not None:
             smoke_timer.start()
         market_close_timer.start()
-        runtime_worker.start()
         ticker.connect()
 
     except KeyboardInterrupt:

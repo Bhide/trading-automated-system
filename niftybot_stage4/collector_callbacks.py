@@ -56,6 +56,11 @@ class CollectorFeedCallbacks:
         self.on_subscription_ready()
         self.feed_health.set_subscription_health(True)
         self.feed_health.connected(True)
+        # Start the worker only after the websocket has subscribed and set
+        # modes successfully; its pre-cycle hook may refresh subscriptions.
+        worker = getattr(self, "runtime_worker", None)
+        if worker is not None:
+            worker.start()
         self.log.info("WebSocket connected and subscriptions configured")
         self.log_event("CONNECTED", f"Subscribed to {2 + len(options)} instruments")
 
